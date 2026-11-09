@@ -17,8 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
-OUT = ("/home/gidobot/workspace/acfr/auv-obstacle-avoidance/docs/paper/"
-       "6aa364bd4d6d76d5dae0d68b/figures/modegraph")
+OUT = ("/home/gidobot/workspace/overleaf/Traversing-the-Cliff-Manifold---RA-L/figures/modegraph")
 
 C_COMMAND = "#eb6834"
 INK, INK2, GRID_INK, BASE_INK = "#0b0b0b", "#52514e", "#c9c8c3", "#9a9892"

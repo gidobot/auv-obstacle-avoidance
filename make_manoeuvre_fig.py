@@ -19,12 +19,18 @@ Set across both columns. At one column the doc's 11 px type falls to about
 4 pt, and scaling it up breaks a layout built for a browser; at
 \\textwidth it lands near 6 pt with the original proportions intact.
 
+Unlike the matplotlib figures this one is not byte-reproducible: cairo
+stamps a /CreationDate into the PDF and exposes no way to pin it, and it
+ignores SOURCE_DATE_EPOCH.  Re-running therefore shows a diff even when the
+drawing has not changed.  To tell the two apart, decompress the streams of
+both files and compare them ignoring the one that carries the date -- the
+streams that draw the figure are byte-identical when nothing has changed.
+
     python3 make_manoeuvre_fig.py
 """
 import cairosvg
 
-OUT = ("/home/gidobot/workspace/acfr/auv-obstacle-avoidance/docs/paper/"
-       "6aa364bd4d6d76d5dae0d68b/figures/manoeuvre")
+OUT = ("/home/gidobot/workspace/overleaf/Traversing-the-Cliff-Manifold---RA-L/figures/manoeuvre")
 
 INK, ACCENT, MUTED = "#10202B", "#B1187A", "#5A6B76"
 RULE, D2, D3, D5 = "#B8C7D0", "#9EC3D4", "#5793AE", "#0E4257"

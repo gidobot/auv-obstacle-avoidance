@@ -27,8 +27,7 @@ from simulator import Simulator
 
 SEED = 0
 MESH = "/home/gidobot/workspace/acfr/acfr_sim_ws/terrain/tofua.obj"
-OUTDIR = ("/home/gidobot/workspace/acfr/auv-obstacle-avoidance/docs/paper/"
-          "6aa364bd4d6d76d5dae0d68b/figures/")
+OUTDIR = "/home/gidobot/workspace/overleaf/Traversing-the-Cliff-Manifold---RA-L/figures/"
 
 C_MANIFOLD, C_COMMAND = "#2a78d6", "#eb6834"      # validated pair, CVD dE >= 24
 C_PAST, C_TRACK, C_BAND = "#f4b093", "#2f2e2c", "#fbe7dd"   # behind / flown / held

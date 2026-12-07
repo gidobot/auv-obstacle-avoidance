@@ -40,8 +40,11 @@ CROP = (45, 18, 920, 275)                  # the area actually drawn
 WIDTH_PT = 516.0                           # \textwidth, two columns
 
 # profile, in viewBox units: 19 px is the 2 m imaging altitude
-X_COMMIT, X_CREST, X_RELEASE = 254, 300, 427
-X_EDGE, X_CLEAR = 600, 727
+# commit-to-crest is the latch margin; release and descent sit the same
+# distance past the crest and the edge
+X_COMMIT, X_CREST, X_EDGE = 254, 300, 690
+MARGIN = X_CREST - X_COMMIT
+X_RELEASE, X_CLEAR = X_CREST + MARGIN, X_EDGE + MARGIN
 Z_DEEP, Z_PLATEAU, Z_LOW = 212, 155, 225
 Z_FLY_LOW, Z_FLY_HIGH, Z_FLY_END = 193, 136, 206
 
@@ -71,9 +74,9 @@ def band(x0, x1):
 
 
 def rule_at(x):
-    """Starts below the label rows: a 1.4 px dash through 11 px type bisects
-    glyphs, and the labels sit directly above each line anyway."""
-    return ('<line x1="%d" y1="110" x2="%d" y2="264" stroke="%s" '
+    """Starts below the label rows, the mode row at y=124 included: a 1.4 px
+    dash through type bisects glyphs, and TAIL_CLEAR is wider than its band."""
+    return ('<line x1="%d" y1="128" x2="%d" y2="264" stroke="%s" '
             'stroke-width="1.4" stroke-dasharray="3 3"/>' % (x, x, ACCENT))
 
 
@@ -145,29 +148,30 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
     xc=X_CREST, xe=X_EDGE, xcm=X_COMMIT, xcl=X_CLEAR,
     zd=Z_DEEP, zp=Z_PLATEAU, zl=Z_LOW,
     fl=Z_FLY_LOW, fh=Z_FLY_HIGH, fe=Z_FLY_END,
-    bands=band(X_CREST, X_RELEASE) + band(X_EDGE, X_CLEAR),
+    bands=band(X_COMMIT, X_RELEASE) + band(X_EDGE, X_CLEAR),
     captions="".join([
-        ev(363, 44, "crest not observable",
+        ev((X_COMMIT + X_RELEASE) // 2, 44, "crest not observable",
            "no beam reaches above the vehicle", "middle"),
-        ev(663, 44, "descent withheld",
+        ev((X_EDGE + X_CLEAR) // 2, 44, "descent withheld",
            "stern not yet past the edge", "middle")]),
     vehicles="".join([
-        vehicle(100, 187, Z_DEEP), vehicle(325, 130, Z_PLATEAU),
-        vehicle(640, 130, Z_LOW), vehicle(835, 200, Z_LOW)]),
+        vehicle(100, 187, Z_DEEP), vehicle(302, 130, Z_PLATEAU),
+        vehicle(X_EDGE + 8, 130, Z_LOW), vehicle(835, 200, Z_LOW)]),
     rules="".join(rule_at(x) for x in (X_COMMIT, X_RELEASE, X_EDGE, X_CLEAR)),
     dots="".join([dot(X_COMMIT, Z_FLY_LOW), dot(X_RELEASE, Z_FLY_HIGH),
                   dot(X_EDGE, Z_FLY_HIGH), dot(X_CLEAR, Z_FLY_HIGH)]),
     events="".join([
         ev(248, 86, "commit", "crest enters window", "end"),
-        ev(421, 86, "release", "stern past the crest", "end"),
-        ev(594, 86, "edge", "descending edge reached", "end"),
-        ev(737, 86, "descend", "stern past the edge", "start")]),
+        ev(X_RELEASE + 10, 86, "release", "stern past the crest", "start"),
+        ev(X_EDGE - 6, 86, "edge", "descending edge reached", "end"),
+        ev(X_CLEAR + 10, 86, "descend", "stern past the edge", "start")]),
     modes="".join([
         mode(157, 186, "ALT_FOLLOW"), mode(248, 168, "OBSTACLE_CLEAR", "end"),
-        mode(363, 124, "OBSTACLE_HOLD"), mode(513, 124, "ALT_FOLLOW"),
-        mode(663, 124, "TAIL_CLEAR"),
-        mode(737, 176, "ALT_CORRECTION", "start"),
-        mode(850, 199, "ALT_FOLLOW")]),
+        mode((X_COMMIT + X_RELEASE) // 2, 124, "OBSTACLE_HOLD"),
+        mode((X_RELEASE + X_EDGE) // 2, 124, "ALT_FOLLOW"),
+        mode((X_EDGE + X_CLEAR) // 2, 124, "TAIL_CLEAR"),
+        mode(X_CLEAR + 10, 176, "ALT_CORRECTION", "start"),
+        mode(850, 193, "ALT_FOLLOW")]),
     measures=(measure(X_CREST, X_RELEASE, 252, "standoff + vehicle length")
               + measure(X_EDGE, X_CLEAR, 252, "standoff + vehicle length")),
 )

@@ -92,6 +92,17 @@ def measure(x0, x1, y, label):
                          (x0 + x1) // 2, y - 7, label))
 
 
+def measure_both(x0, xm, x1, y, label):
+    """The margin either side of xm: arrows out to x0 and x1, split by a bar."""
+    return ('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" '
+            'stroke-width="1.3" marker-end="url(#arw)"/>'
+            '<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" '
+            'stroke-width="1.3"/>'
+            % (xm, y, x0, y, ON_SEABED, xm, y - 5, xm, y + 5, ON_SEABED)
+            + measure(xm, x1, y, label).replace(
+                'x="%d"' % ((xm + x1) // 2), 'x="%d"' % ((x0 + x1) // 2)))
+
+
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
   height="%(h).2fpt" viewBox="%(cx)d %(cy)d %(cw)d %(ch)d" role="img"
   aria-label="Depth profile of a transect crossing a rising crest and then a
@@ -172,7 +183,8 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
         mode((X_EDGE + X_CLEAR) // 2, 124, "TAIL_CLEAR"),
         mode(X_CLEAR + 10, 176, "ALT_CORRECTION", "start"),
         mode(850, 193, "ALT_FOLLOW")]),
-    measures=(measure(X_CREST, X_RELEASE, 252, "standoff + vehicle length")
+    measures=(measure_both(X_COMMIT, X_CREST, X_RELEASE, 252,
+                           "standoff + vehicle length")
               + measure(X_EDGE, X_CLEAR, 252, "standoff + vehicle length")),
 )
 

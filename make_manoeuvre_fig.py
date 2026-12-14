@@ -47,6 +47,11 @@ MARGIN = X_CREST - X_COMMIT
 X_RELEASE, X_CLEAR = X_CREST + MARGIN, X_EDGE + MARGIN
 Z_DEEP, Z_PLATEAU, Z_LOW = 212, 155, 225
 Z_FLY_LOW, Z_FLY_HIGH, Z_FLY_END = 193, 136, 206
+# Past the edge the hull footprint holds depth until the stern crosses
+# (half a length, 15 px), then the vehicle drops until the edge sits inside
+# the 1 m tail band (9.5 px/m vertically) and holds there in TAIL_CLEAR.
+X_STERN = X_EDGE + 15
+Z_FLY_TAIL = Z_PLATEAU - 9
 
 
 def ev(x, y, em, sub, anchor):
@@ -76,7 +81,8 @@ def band(x0, x1):
 def rule_at(x):
     """Starts below the label rows, the mode row at y=124 included: a 1.4 px
     dash through type bisects glyphs, and TAIL_CLEAR is wider than its band."""
-    return ('<line x1="%d" y1="128" x2="%d" y2="264" stroke="%s" '
+    # Ends above the margin labels; the arrowheads below carry the position.
+    return ('<line x1="%d" y1="128" x2="%d" y2="226" stroke="%s" '
             'stroke-width="1.4" stroke-dasharray="3 3"/>' % (x, x, ACCENT))
 
 
@@ -133,7 +139,8 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
 <path d="M 60,%(zd)d L %(xc)d,%(zd)d L %(xc)d,%(zp)d L %(xe)d,%(zp)d
          L %(xe)d,%(zl)d L 940,%(zl)d" fill="none" stroke="%(d5)s"
       stroke-width="1.6"/>
-<path d="M 60,%(fl)d L %(xcm)d,%(fl)d L %(xcm)d,%(fh)d L %(xcl)d,%(fh)d
+<path d="M 60,%(fl)d L %(xcm)d,%(fl)d L %(xcm)d,%(fh)d L %(xst)d,%(fh)d
+         L %(xst)d,%(ft)d L %(xcl)d,%(ft)d
          L %(xcl)d,%(fe)d L 940,%(fe)d" fill="none" stroke="%(ink)s"
       stroke-width="2" stroke-dasharray="6 4"/>
 %(vehicles)s
@@ -158,24 +165,24 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
     ac=ACCENT, mu=MUTED, d2=D2, d3=D3, d5=D5, ink=INK, ru=RULE, sea=ON_SEABED,
     xc=X_CREST, xe=X_EDGE, xcm=X_COMMIT, xcl=X_CLEAR,
     zd=Z_DEEP, zp=Z_PLATEAU, zl=Z_LOW,
-    fl=Z_FLY_LOW, fh=Z_FLY_HIGH, fe=Z_FLY_END,
+    fl=Z_FLY_LOW, fh=Z_FLY_HIGH, fe=Z_FLY_END, ft=Z_FLY_TAIL, xst=X_STERN,
     bands=band(X_COMMIT, X_RELEASE) + band(X_EDGE, X_CLEAR),
     captions="".join([
         ev((X_COMMIT + X_RELEASE) // 2, 44, "crest not observable",
            "no beam reaches above the vehicle", "middle"),
         ev((X_EDGE + X_CLEAR) // 2, 44, "descent withheld",
-           "stern not yet past the edge", "middle")]),
+           "until the stern clears the edge", "middle")]),
     vehicles="".join([
         vehicle(100, 187, Z_DEEP), vehicle(302, 130, Z_PLATEAU),
-        vehicle(X_EDGE + 8, 130, Z_LOW), vehicle(835, 200, Z_LOW)]),
+        vehicle(X_STERN - 7, Z_FLY_TAIL - 6, Z_LOW), vehicle(835, 200, Z_LOW)]),
     rules="".join(rule_at(x) for x in (X_COMMIT, X_RELEASE, X_EDGE, X_CLEAR)),
     dots="".join([dot(X_COMMIT, Z_FLY_LOW), dot(X_RELEASE, Z_FLY_HIGH),
-                  dot(X_EDGE, Z_FLY_HIGH), dot(X_CLEAR, Z_FLY_HIGH)]),
+                  dot(X_EDGE, Z_FLY_HIGH), dot(X_CLEAR, Z_FLY_TAIL)]),
     events="".join([
         ev(248, 86, "commit", "crest enters window", "end"),
-        ev(X_RELEASE + 10, 86, "release", "stern past the crest", "start"),
+        ev(X_RELEASE + 10, 86, "release", "stern clears the crest", "start"),
         ev(X_EDGE - 6, 86, "edge", "descending edge reached", "end"),
-        ev(X_CLEAR + 10, 86, "descend", "stern past the edge", "start")]),
+        ev(X_CLEAR + 10, 86, "descend", "stern clears the edge", "start")]),
     modes="".join([
         mode(157, 186, "ALT_FOLLOW"), mode(248, 168, "OBSTACLE_CLEAR", "end"),
         mode((X_COMMIT + X_RELEASE) // 2, 124, "OBSTACLE_HOLD"),
@@ -183,9 +190,17 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="%(w).2fpt"
         mode((X_EDGE + X_CLEAR) // 2, 124, "TAIL_CLEAR"),
         mode(X_CLEAR + 10, 176, "ALT_CORRECTION", "start"),
         mode(850, 193, "ALT_FOLLOW")]),
-    measures=(measure_both(X_COMMIT, X_CREST, X_RELEASE, 252,
-                           "standoff + vehicle length")
-              + measure(X_EDGE, X_CLEAR, 252, "standoff + vehicle length")),
+    measures=(measure_both(X_COMMIT, X_CREST, X_RELEASE, 258, "")
+              + '<text class="ev onsea" x="%d" y="238" text-anchor="middle">'
+                'standoff + half length</text>'
+                '<text class="lb onsea" x="%d" y="251" text-anchor="middle">'
+                'either side of the crest</text>' % (X_CREST, X_CREST)
+              + measure(X_EDGE, X_CLEAR, 258, "")
+              + '<text class="ev onsea" x="%d" y="238" text-anchor="middle">'
+                'standoff + half length</text>'
+                '<text class="lb onsea" x="%d" y="251" text-anchor="middle">'
+                'past the edge</text>' % ((X_EDGE + X_CLEAR) // 2,
+                                          (X_EDGE + X_CLEAR) // 2)),
 )
 
 cairosvg.svg2pdf(bytestring=SVG.encode(), write_to=OUT + ".pdf")

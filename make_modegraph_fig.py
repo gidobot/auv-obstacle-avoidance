@@ -74,17 +74,17 @@ def arrow(p0, p1, color=INK2, ls="-", lw=0.7, rad=0.0):
                                  zorder=5))
 
 
-band(5.05, 6.85, BAND_GO, r"forward progress   $v_x = v_s$")
+band(5.05, 6.85, BAND_GO, r"forward progress   surge $v_x$")
 node(1.85, 5.80, "ALT_FOLLOW")
 node(5.00, 5.80, "OBSTACLE_HOLD")
 node(8.15, 5.80, "TAIL_CLEAR")
 
-band(1.70, 4.15, BAND_STOP, r"zero progress   $v_x = 0$")
+band(1.70, 4.15, BAND_STOP, r"zero progress   surge $0$")
 node(2.10, 3.05, "ALT_CORRECTION")
 node(7.50, 3.05, "OBSTACLE_CLEAR")
-ax.text(2.10, 2.32, "bounded target", fontsize=FS_NOTE, color=INK2,
+ax.text(2.10, 2.32, "bounded by the seafloor", fontsize=FS_NOTE, color=INK2,
         ha="center", va="center", style="italic", zorder=4)
-ax.text(7.50, 2.32, "monotone target", fontsize=FS_NOTE, color=INK2,
+ax.text(7.50, 2.32, "bounded by the surface", fontsize=FS_NOTE, color=INK2,
         ha="center", va="center", style="italic", zorder=4)
 
 ac, oc = boxes["ALT_CORRECTION"], boxes["OBSTACLE_CLEAR"]
@@ -103,21 +103,21 @@ ax.text(mid, 2.62, "absent", fontsize=FS_EDGE, color=C_COMMAND, ha="center",
 # between the bands; labels staggered so the four do not collide
 for x, y, lbl, ha, down, top in (
         (1.40, 4.88, r"$\Delta z \geq +T$",  "left",  True,  ac[3]),
-        (3.30, 4.45, "target reached",        "left",  False, ac[3]),
+        (3.30, 4.45, r"$\Delta z < T - h$",   "left",  False, ac[3]),
         (6.20, 4.88, r"$\Delta z \leq -T$",  "right", True,  oc[3]),
-        (8.95, 4.45, "ascent complete",       "right", False, oc[3])):
+        (8.95, 4.45, r"$\Delta z > -(T - h)$", "right", False, oc[3])):
     arrow((x, 5.05), (x, top)) if down else arrow((x, top), (x, 5.05))
     ax.text(x + (0.12 if ha == "left" else -0.12), y, lbl, fontsize=FS_EDGE,
             color=INK2, ha=ha, va="center")
 
 # the sole terminus for forward progress
-node(7.50, 1.02, "surface hold")
-arrow((7.50, oc[2]), (7.50, boxes["surface hold"][3]))
-ax.text(7.50, 0.42, "target unreachable", fontsize=FS_NOTE, color=INK2,
+node(8.70, 1.02, "surface hold")
+arrow((8.70, oc[2]), (8.70, boxes["surface hold"][3]))
+ax.text(8.70, 0.42, "target unreachable", fontsize=FS_NOTE, color=INK2,
         ha="center", va="center", style="italic")
 
 fig.savefig(OUT + ".pdf", bbox_inches="tight", pad_inches=0.01,
             metadata={"CreationDate": None})
-fig.savefig("/tmp/modegraph_preview.png", dpi=260, bbox_inches="tight",
+fig.savefig("/tmp/claude-1002/s/302010041540/scratchpad/modegraph_preview.png", dpi=260, bbox_inches="tight",
             pad_inches=0.01)
 print("wrote", OUT + ".pdf")

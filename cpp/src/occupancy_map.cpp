@@ -656,41 +656,50 @@ void OccupancyMap::build_commanded_depth(double vehicle_depth) {
     // of the 15.0 m shortfall against the terrain-defined ideal.  The manifold
     // itself is near-unbiased there (median 0.19 m), so this rule, not the map,
     // sets that error.  It is a priced safety premium, not slack to reclaim.
-    int half_bins = static_cast<int>(std::ceil(c.vehicle_length / (2.0 * c.dx)));
-    int foot_lo   = std::max(0, cx_ - half_bins);
-    int foot_hi   = std::min(nx_ - 1, cx_ + half_bins);
-    double foot_z = kNaN;
-    for (int i = foot_lo; i <= foot_hi; ++i) {
-        if (!manifold_observed_[i]) continue;          // unobserved => grid floor
-        double z = manifold_z_[i];
-        if (std::isnan(z)) continue;
-        if (std::isnan(foot_z) || z < foot_z) foot_z = z;
-    }
 
-    double measured_alt = dvl_altitude_;
-    if (!std::isnan(altimeter_altitude_)) {
-        measured_alt = std::isnan(measured_alt)
-                     ? altimeter_altitude_
-                     : std::min(measured_alt, altimeter_altitude_);
-    }
+    // Ablation: without the conservative measure the command follows the
+    // altimeter (nadir) range alone, as a plain altitude follower would.
+    if (!c.enable_conservative_altitude) {
+        cmd_depth_[cx_] = std::isnan(altimeter_altitude_)
+                        ? std::max(0.0, vehicle_depth)
+                        : std::max(0.0, vehicle_depth + altimeter_altitude_ - c.imaging_altitude);
+    } else {
+        int half_bins = static_cast<int>(std::ceil(c.vehicle_length / (2.0 * c.dx)));
+        int foot_lo   = std::max(0, cx_ - half_bins);
+        int foot_hi   = std::min(nx_ - 1, cx_ + half_bins);
+        double foot_z = kNaN;
+        for (int i = foot_lo; i <= foot_hi; ++i) {
+            if (!manifold_observed_[i]) continue;          // unobserved => grid floor
+            double z = manifold_z_[i];
+            if (std::isnan(z)) continue;
+            if (std::isnan(foot_z) || z < foot_z) foot_z = z;
+        }
 
-    double vcmd = kNaN;
-    if (!std::isnan(foot_z)) {
-        vcmd = std::max(0.0, foot_z - c.imaging_altitude);
+        double measured_alt = dvl_altitude_;
+        if (!std::isnan(altimeter_altitude_)) {
+            measured_alt = std::isnan(measured_alt)
+                         ? altimeter_altitude_
+                         : std::min(measured_alt, altimeter_altitude_);
+        }
+
+        double vcmd = kNaN;
+        if (!std::isnan(foot_z)) {
+            vcmd = std::max(0.0, foot_z - c.imaging_altitude);
+        }
+        if (!std::isnan(measured_alt)) {
+            double mcmd = std::max(0.0, vehicle_depth + measured_alt - c.imaging_altitude);
+            vcmd = std::isnan(vcmd) ? mcmd : std::min(vcmd, mcmd);
+        }
+        if (std::isnan(vcmd)) {
+            // Neither a direct return nor a real manifold observation anywhere under
+            // the hull (the grid defaults to bottom depth).  Do not command a dive
+            // to the depth-window floor — that would force ALT_CORRECTION with zero
+            // forward motion.  Hold at the current depth until something sees
+            // seafloor.
+            vcmd = std::max(0.0, vehicle_depth);
+        }
+        cmd_depth_[cx_] = vcmd;
     }
-    if (!std::isnan(measured_alt)) {
-        double mcmd = std::max(0.0, vehicle_depth + measured_alt - c.imaging_altitude);
-        vcmd = std::isnan(vcmd) ? mcmd : std::min(vcmd, mcmd);
-    }
-    if (std::isnan(vcmd)) {
-        // Neither a direct return nor a real manifold observation anywhere under
-        // the hull (the grid defaults to bottom depth).  Do not command a dive
-        // to the depth-window floor — that would force ALT_CORRECTION with zero
-        // forward motion.  Hold at the current depth until something sees
-        // seafloor.
-        vcmd = std::max(0.0, vehicle_depth);
-    }
-    cmd_depth_[cx_] = vcmd;
 
     // ----- Step 2a: release latch if past tracked obstacle + margin -----
     if (cliff_top_committed_ && vehicle_world_x >= cliff_top_release_x_) {
@@ -1228,11 +1237,19 @@ ControlCommand ObstacleMapper::get_control() {
         return {c.survey_speed, "DEPTH_HOLD", last_pose_->depth};
     }
     // ALT_FOLLOW
+    // Ablation: the vehicle's altitude loop closes on nav altitude, the DVL
+    // minimum, so following the altimeter alone has to be sent as a depth.
+    if (!c.enable_conservative_altitude) {
+        double cmd_depth = omap_.get_commanded_depth_at_vehicle();
+        double target = (!std::isnan(cmd_depth)) ? cmd_depth : last_pose_->depth;
+        return {c.survey_speed, "DEPTH_HOLD", target};
+    }
     return {c.survey_speed, "ALT_FOLLOW", c.imaging_altitude};
 }
 
 double ObstacleMapper::get_altitude() {
     std::lock_guard<std::mutex> guard(lock_);
+    if (!omap_.cfg().enable_conservative_altitude) return altimeter_altitude_;
     double dvl_alt = omap_.dvl_altitude();
     // return minimum of valid readings
     bool dvl_valid = !std::isnan(dvl_alt);

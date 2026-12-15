@@ -230,6 +230,13 @@ struct OccupancyMapConfig {
     /// can be entered, the supervisor only ever reports ALT_FOLLOW, and the
     /// vehicle corrects its altitude while continuing to surge.
     bool enable_sequencing     = true;
+    /// Conservative altitude: the vehicle-column command takes the minimum of
+    /// the hull-footprint manifold, the DVL beams and the altimeter.  With this
+    /// false it uses the altimeter (nadir) range alone, and ALT_FOLLOW is sent
+    /// as a depth target computed from that range, because the vehicle's own
+    /// altitude loop closes on nav altitude, which is the DVL minimum.  With no
+    /// valid altimeter range the command holds the current depth.
+    bool enable_conservative_altitude = true;
 
     // Safety clearance
     /// Minimum horizontal clearance behind the vehicle, from manifold geometry

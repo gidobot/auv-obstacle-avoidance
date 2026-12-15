@@ -192,7 +192,7 @@ def draw(d, out, kind, track=None, held=None, withheld=None):
     # Only occupied cells are drawn. Swept-free cells were shaded too, but
     # the distinction only earns its ink where a column is unobserved, and
     # neither selected frame has one.
-    ax.pcolormesh(XE, ZE, np.ma.masked_where(~(g > 0.62), g), cmap="Greys",
+    ax.pcolormesh(XE, ZE, np.ma.masked_where(~(g > 0.65), g), cmap="Greys",
                   vmin=0.55, vmax=1.05, shading="flat", rasterized=True,
                   zorder=2)
 

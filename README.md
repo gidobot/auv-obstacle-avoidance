@@ -247,7 +247,7 @@ depth_error = cmd_depth - vehicle_depth
 | `imaging_altitude` | 2.0 m | Target altitude above seafloor |
 | `survey_speed` | 0.5 m/s | Forward survey speed |
 | `cliff_standoff` | 2.0 m | Distance before cliff face to begin climb |
-| `occ_thresh` | 0.62 | Probability threshold for occupied voxel |
+| `occ_thresh` | 0.65 | Probability threshold for occupied voxel (mid-gap on the increment lattice; see `occupancy_map.hpp`) |
 | `dvl_hit_prob` | 0.14 | DVL occupancy increment on hit |
 | `sonar_hit_prob` | 0.04 | Sonar occupancy increment (lower — noisier) |
 

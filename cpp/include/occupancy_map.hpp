@@ -240,7 +240,15 @@ struct OccupancyMapConfig {
 
     // Occupancy probability
     double prior       = 0.5;
-    double occ_thresh  = 0.62;
+    // Cell probabilities live on a lattice: prior 0.5 and the clamps 0.02 and
+    // 0.98, moved by increments that are multiples of 0.1.  No reachable value
+    // lies strictly between 0.62 and 0.68, so the threshold sits mid-gap.
+    // That fixes the evidence counts the paper states (one return occupies an
+    // unobserved cell; a swept-free cell needs two DVL/altimeter or three
+    // sonar returns) and keeps them off a floating-point tie: at the old 0.62,
+    // a cell at 0.62 was occupied or free depending on its update order.
+    // Retune it if any increment changes.
+    double occ_thresh  = 0.65;
 
     // DVL observation model
     double dvl_hit_prob   = 0.5;

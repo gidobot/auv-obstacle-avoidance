@@ -240,9 +240,9 @@ struct OccupancyMapConfig {
 
     // Occupancy probability
     double prior       = 0.5;
-    // Cell probabilities live on a lattice: prior 0.5 and the clamps 0.02 and
-    // 0.98, moved by increments that are multiples of 0.1.  No reachable value
-    // lies strictly between 0.62 and 0.68, so the threshold sits mid-gap.
+    // Cell probabilities live on a lattice: prior 0.5 and the clamps 0 and 1,
+    // moved by increments that are multiples of 0.1, so every reachable value
+    // is a multiple of 0.1.  The threshold sits mid-gap between 0.6 and 0.7.
     // That fixes the evidence counts the paper states (one return occupies an
     // unobserved cell; a swept-free cell needs two DVL/altimeter or three
     // sonar returns) and keeps them off a floating-point tie: at the old 0.62,
@@ -253,20 +253,20 @@ struct OccupancyMapConfig {
     // DVL observation model
     double dvl_hit_prob   = 0.5;
     double dvl_miss_prob  = 0.3;
-    double dvl_max_occ    = 0.98;
-    double dvl_min_occ    = 0.02;
+    double dvl_max_occ    = 1.0;
+    double dvl_min_occ    = 0.0;
 
     // Altimeter observation model
     double altimeter_hit_prob  = 0.5;
     double altimeter_miss_prob = 0.3;
-    double altimeter_max_occ   = 0.98;
-    double altimeter_min_occ   = 0.02;
+    double altimeter_max_occ   = 1.0;
+    double altimeter_min_occ   = 0.0;
 
     // Forward sonar observation model
     double sonar_hit_prob  = 0.3;
     double sonar_miss_prob = 0.2;
-    double sonar_max_occ   = 0.98;
-    double sonar_min_occ   = 0.02;
+    double sonar_max_occ   = 1.0;
+    double sonar_min_occ   = 0.0;
     double sonar_min_depth_m = 1.0; ///< Ignore sonar returns when vehicle depth < this (surface reflection rejection)
 };
 

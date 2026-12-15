@@ -58,6 +58,8 @@ PYBIND11_MODULE(occupancy_map_cpp, m) {
         // Grid dimensions
         .def_readwrite("enable_commitment",
                        &OccupancyMapConfig::enable_commitment)
+        .def_readwrite("enable_forward_climb",
+                       &OccupancyMapConfig::enable_forward_climb)
         .def_readwrite("enable_tail_clearance",
                        &OccupancyMapConfig::enable_tail_clearance)
         .def_readwrite("enable_sequencing",

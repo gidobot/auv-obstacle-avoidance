@@ -222,6 +222,11 @@ struct OccupancyMapConfig {
     /// OBSTACLE_HOLD, but the target is recomputed from the current view each
     /// cycle and lapses as soon as the obstacle leaves the forward window.
     bool enable_commitment     = true;
+    /// Forward-obstacle climb: the forward window driving OBSTACLE_CLEAR and
+    /// OBSTACLE_HOLD at all.  With this false nothing ahead of the vehicle is
+    /// acted on and enable_commitment has no effect; with all switches false
+    /// the controller is plain reactive altitude following.
+    bool enable_forward_climb  = true;
     /// Descent cap behind a descending edge, and the TAIL_CLEAR mode.  Also
     /// clears descent_blocked, which the local planner reads separately when
     /// deciding whether a waypoint's depth has been satisfied.

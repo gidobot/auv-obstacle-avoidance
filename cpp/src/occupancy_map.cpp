@@ -711,6 +711,15 @@ void OccupancyMap::build_commanded_depth(double vehicle_depth) {
     }
 
     // ----- Step 2b: forward-obstacle detection -----
+    // Ablation: without the forward climb nothing ahead of the vehicle is
+    // acted on, latched or not; the command comes from Step 1 alone.
+    if (!c.enable_forward_climb) {
+        cliff_top_committed_ = false;
+        cliff_top_target_z_  = kNaN;
+        cliff_top_target_x_  = kNaN;
+        cliff_top_release_x_ = kNaN;
+        cliff_top_commit_heading_ = kNaN;
+    } else
     // Ablation: without commitment the forward obstacle still drives the climb
     // and the hold over it, through the same Step 2c, but nothing is latched.
     // The target is recomputed from the current view every cycle, so it may

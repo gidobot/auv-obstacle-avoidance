@@ -217,9 +217,10 @@ struct OccupancyMapConfig {
     // manifold, the vehicle-column command, the message plumbing -- intact,
     // so an ablation run differs from a full run only in the named mechanism.
     //
-    /// Cliff-top latch: the committed target and the position-gated release,
-    /// and so the OBSTACLE_HOLD mode that carries it.  With this false the
-    /// controller never commits, and reacts only to what it currently sees.
+    /// Cliff-top latch: the monotone target and the position-gated release.
+    /// With this false the forward obstacle still drives OBSTACLE_CLEAR and
+    /// OBSTACLE_HOLD, but the target is recomputed from the current view each
+    /// cycle and lapses as soon as the obstacle leaves the forward window.
     bool enable_commitment     = true;
     /// Descent cap behind a descending edge, and the TAIL_CLEAR mode.  Also
     /// clears descent_blocked, which the local planner reads separately when

@@ -693,15 +693,6 @@ void OccupancyMap::build_commanded_depth(double vehicle_depth) {
     cmd_depth_[cx_] = vcmd;
 
     // ----- Step 2a: release latch if past tracked obstacle + margin -----
-    // Ablation: with commitment disabled, release any latch held from before
-    // the switch so the run cannot carry one indefinitely.
-    if (!c.enable_commitment && cliff_top_committed_) {
-        cliff_top_committed_ = false;
-        cliff_top_target_z_  = kNaN;
-        cliff_top_target_x_  = kNaN;
-        cliff_top_release_x_ = kNaN;
-        cliff_top_commit_heading_ = kNaN;
-    }
     if (cliff_top_committed_ && vehicle_world_x >= cliff_top_release_x_) {
         cliff_top_committed_ = false;
         cliff_top_target_z_  = kNaN;
@@ -711,81 +702,106 @@ void OccupancyMap::build_commanded_depth(double vehicle_depth) {
     }
 
     // ----- Step 2b: forward-obstacle detection -----
-    ObstacleResult obs{false, kNaN, kNaN};
-    if (c.enable_commitment)
-        obs = forward_obstacle(vehicle_depth, vehicle_world_x);
-    if (obs.found) {
-        // Deliberately not clamped to 0.  If peak_z - imaging_altitude is
-        // negative the obstacle top is above the water surface, and the
-        // vehicle will try to ascend past it while the platform's z >= 0 limit
-        // holds it there.  That is the intended terminal behaviour on a slope
-        // too steep to traverse: the controller fails safe at the surface
-        // rather than commanding a depth that would take the vehicle through
-        // terrain.  It is the one state the planner does not exit on its own —
-        // escaping it is an operator/mission-level decision.
-        double new_target_z = obs.peak_z - c.imaging_altitude;
-        if (!cliff_top_committed_) {
+    // Ablation: without commitment the forward obstacle still drives the climb
+    // and the hold over it, through the same Step 2c, but nothing is latched.
+    // The target is recomputed from the current view every cycle, so it may
+    // deepen as well as rise, and it lapses the moment the obstacle leaves the
+    // forward window, in place of the position-gated release at x_rel.  While
+    // tracking, the wide scan keeps the obstacle in view during the climb,
+    // exactly as it does for the latch.
+    if (!c.enable_commitment) {
+        ObstacleResult cur = forward_obstacle(vehicle_depth, vehicle_world_x);
+        if (!cur.found && cliff_top_committed_)
+            cur = forward_obstacle(vehicle_depth, vehicle_world_x,
+                                   vehicle_depth + c.imaging_altitude);
+        if (cur.found) {
             cliff_top_committed_ = true;
-            cliff_top_target_z_  = new_target_z;
-            cliff_top_target_x_  = obs.peak_world_x;
+            cliff_top_target_z_  = cur.peak_z - c.imaging_altitude;
+            cliff_top_target_x_  = cur.peak_world_x;
+            cliff_top_release_x_ = cliff_top_target_x_ + c.cliff_standoff + c.vehicle_length / 2.0;
             cliff_top_commit_heading_ = last_vehicle_heading_;
         } else {
-            if (new_target_z < cliff_top_target_z_) cliff_top_target_z_ = new_target_z;
-            if (obs.peak_world_x > cliff_top_target_x_) {
-                cliff_top_target_x_ = obs.peak_world_x;
-                // Re-anchor the commit heading: the latch now tracks a peak
-                // observed at the current heading, so the turn-away release
-                // must be measured from here, not from the original commit.
-                cliff_top_commit_heading_ = last_vehicle_heading_;
-            }
+            cliff_top_committed_ = false;
+            cliff_top_target_z_  = kNaN;
+            cliff_top_target_x_  = kNaN;
+            cliff_top_release_x_ = kNaN;
+            cliff_top_commit_heading_ = kNaN;
         }
-        // Half a vehicle length, not a whole one: release_x is compared against
-        // the vehicle origin, and the stern has crossed the peak once the origin
-        // is half a length beyond it.  Using the full length held the latch a
-        // metre longer than the geometry requires on every descending edge,
-        // which measured as roughly eight metres of in-band survey line over a
-        // four-leg pattern — the largest single recoverable loss against the
-        // terrain-defined ceiling.
-        cliff_top_release_x_ = cliff_top_target_x_ + c.cliff_standoff + c.vehicle_length / 2.0;
-    } else if (cliff_top_committed_) {
-        // Wide scan using imaging_altitude as depth threshold
-        auto wide = forward_obstacle(vehicle_depth, vehicle_world_x,
-                                     vehicle_depth + c.imaging_altitude);
-        if (wide.found) {
-            double new_target_z = wide.peak_z - c.imaging_altitude;
-            if (new_target_z < cliff_top_target_z_) {
-                cliff_top_target_z_ = new_target_z;
-                if (wide.peak_world_x > cliff_top_target_x_) {
-                    cliff_top_target_x_ = wide.peak_world_x;
+    } else {
+        ObstacleResult obs = forward_obstacle(vehicle_depth, vehicle_world_x);
+        if (obs.found) {
+            // Deliberately not clamped to 0.  If peak_z - imaging_altitude is
+            // negative the obstacle top is above the water surface, and the
+            // vehicle will try to ascend past it while the platform's z >= 0 limit
+            // holds it there.  That is the intended terminal behaviour on a slope
+            // too steep to traverse: the controller fails safe at the surface
+            // rather than commanding a depth that would take the vehicle through
+            // terrain.  It is the one state the planner does not exit on its own —
+            // escaping it is an operator/mission-level decision.
+            double new_target_z = obs.peak_z - c.imaging_altitude;
+            if (!cliff_top_committed_) {
+                cliff_top_committed_ = true;
+                cliff_top_target_z_  = new_target_z;
+                cliff_top_target_x_  = obs.peak_world_x;
+                cliff_top_commit_heading_ = last_vehicle_heading_;
+            } else {
+                if (new_target_z < cliff_top_target_z_) cliff_top_target_z_ = new_target_z;
+                if (obs.peak_world_x > cliff_top_target_x_) {
+                    cliff_top_target_x_ = obs.peak_world_x;
+                    // Re-anchor the commit heading: the latch now tracks a peak
+                    // observed at the current heading, so the turn-away release
+                    // must be measured from here, not from the original commit.
                     cliff_top_commit_heading_ = last_vehicle_heading_;
                 }
-                cliff_top_release_x_ = cliff_top_target_x_ + c.cliff_standoff + c.vehicle_length / 2.0;
             }
-            // else: terrain at or below imaging_altitude — keep latch so the
-            // tail clears the highest obstacle voxel before the altimeter
-            // takes over.
-        } else {
-            // Both narrow and wide scans empty: no forward obstacle visible.
-            // Only release if the vehicle has turned significantly from the
-            // heading the latch anchored at (same threshold as
-            // clear_stale_voxels), which is what causes the occupied voxels to
-            // disappear.  Without this guard the cliff peak passing behind
-            // vehicle_center during normal OBSTACLE_HOLD forward flight would
-            // trigger a premature release before the tail has cleared.
-            double h_cur = last_vehicle_heading_;
-            double h_cmt = cliff_top_commit_heading_;
-            if (!std::isnan(h_cur) && !std::isnan(h_cmt)) {
-                // Same wrap handling as clear_stale_voxels: the fmod first
-                // keeps this correct for unwrapped headings, where a bare
-                // (2*pi - diff) would go negative.
-                double diff = std::fmod(std::abs(h_cur - h_cmt), 2.0 * M_PI);
-                diff = std::min(diff, 2.0 * M_PI - diff);
-                if (diff > c.stale_heading_threshold_deg * M_PI / 180.0) {
-                    cliff_top_committed_ = false;
-                    cliff_top_target_z_  = kNaN;
-                    cliff_top_target_x_  = kNaN;
-                    cliff_top_release_x_ = kNaN;
-                    cliff_top_commit_heading_ = kNaN;
+            // Half a vehicle length, not a whole one: release_x is compared against
+            // the vehicle origin, and the stern has crossed the peak once the origin
+            // is half a length beyond it.  Using the full length held the latch a
+            // metre longer than the geometry requires on every descending edge,
+            // which measured as roughly eight metres of in-band survey line over a
+            // four-leg pattern — the largest single recoverable loss against the
+            // terrain-defined ceiling.
+            cliff_top_release_x_ = cliff_top_target_x_ + c.cliff_standoff + c.vehicle_length / 2.0;
+        } else if (cliff_top_committed_) {
+            // Wide scan using imaging_altitude as depth threshold
+            auto wide = forward_obstacle(vehicle_depth, vehicle_world_x,
+                                         vehicle_depth + c.imaging_altitude);
+            if (wide.found) {
+                double new_target_z = wide.peak_z - c.imaging_altitude;
+                if (new_target_z < cliff_top_target_z_) {
+                    cliff_top_target_z_ = new_target_z;
+                    if (wide.peak_world_x > cliff_top_target_x_) {
+                        cliff_top_target_x_ = wide.peak_world_x;
+                        cliff_top_commit_heading_ = last_vehicle_heading_;
+                    }
+                    cliff_top_release_x_ = cliff_top_target_x_ + c.cliff_standoff + c.vehicle_length / 2.0;
+                }
+                // else: terrain at or below imaging_altitude — keep latch so the
+                // tail clears the highest obstacle voxel before the altimeter
+                // takes over.
+            } else {
+                // Both narrow and wide scans empty: no forward obstacle visible.
+                // Only release if the vehicle has turned significantly from the
+                // heading the latch anchored at (same threshold as
+                // clear_stale_voxels), which is what causes the occupied voxels to
+                // disappear.  Without this guard the cliff peak passing behind
+                // vehicle_center during normal OBSTACLE_HOLD forward flight would
+                // trigger a premature release before the tail has cleared.
+                double h_cur = last_vehicle_heading_;
+                double h_cmt = cliff_top_commit_heading_;
+                if (!std::isnan(h_cur) && !std::isnan(h_cmt)) {
+                    // Same wrap handling as clear_stale_voxels: the fmod first
+                    // keeps this correct for unwrapped headings, where a bare
+                    // (2*pi - diff) would go negative.
+                    double diff = std::fmod(std::abs(h_cur - h_cmt), 2.0 * M_PI);
+                    diff = std::min(diff, 2.0 * M_PI - diff);
+                    if (diff > c.stale_heading_threshold_deg * M_PI / 180.0) {
+                        cliff_top_committed_ = false;
+                        cliff_top_target_z_  = kNaN;
+                        cliff_top_target_x_  = kNaN;
+                        cliff_top_release_x_ = kNaN;
+                        cliff_top_commit_heading_ = kNaN;
+                    }
                 }
             }
         }

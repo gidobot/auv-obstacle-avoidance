@@ -957,7 +957,7 @@ def _build_client_html(ws_port: int) -> str:
         "      else { [r, g, b] = depthToRgb(z, minZ, maxZ); }",
         "unexplored-cell shading")
 
-    # Remove Export Terrain button/size input; add 3D Map button
+    # Remove Export Terrain button/size input; the 3D map is a panel now
     h = _patch(h,
         "<button onclick=\"ws.send(JSON.stringify({cmd:'reset'}))\">Reset</button>\n"
         "    <button onclick=\"exportTerrain()\" title=\"Export current terrain as OBJ mesh"
@@ -968,9 +968,51 @@ def _build_client_html(ws_port: int) -> str:
         "      <input type=\"number\" id=\"exportSize\" value=\"500\" min=\"50\" max=\"2000\""
         " step=\"50\" style=\"width:64px\">m\n"
         "    </label>",
-        "<button onclick=\"ws.send(JSON.stringify({cmd:'reset'}))\">Reset</button>\n"
-        "    <button onclick=\"window.open('/3d','_blank')\" title=\"Open interactive 3D terrain map\">3D Map ↗</button>",
-        "Export Terrain -> 3D Map button")
+        "<button onclick=\"ws.send(JSON.stringify({cmd:'reset'}))\">Reset</button>",
+        "Export Terrain button")
+
+    # The interactive 3D map (the /3d page) as a panel between the top-down
+    # map and the profile, square and the same size as the top-down map so
+    # the two read against each other.  An iframe keeps the page whole: it
+    # opens its own WebSocket, as it did in its own window.
+    h = _patch(h,
+        "      <canvas id=\"mapCanvas\" width=\"420\" height=\"420\"></canvas>\n"
+        "    </div>\n",
+        "      <canvas id=\"mapCanvas\" width=\"420\" height=\"420\"></canvas>\n"
+        "    </div>\n"
+        "    <div id=\"view3dContainer\">\n"
+        "      <div class=\"panel-label\">3D map</div>\n"
+        "      <iframe id=\"view3dFrame\" src=\"/3d\" title=\"3D map\"></iframe>\n"
+        "    </div>\n",
+        "3D map panel")
+    h = _patch(h,
+        "  #profContainer { flex: 1 1 0; min-width: 0; }\n",
+        "  #profContainer { flex: 1 1 0; min-width: 0; }\n"
+        "  #view3dContainer { flex: 0 1 420px; min-width: 0; }\n"
+        "  #view3dFrame { width: 100%; height: 420px; border: 0; border-radius: 6px;\n"
+        "                 background: #111; display: block; }\n",
+        "3D map panel style")
+    # The map and the 3D panel share the width the profile leaves, so each
+    # gets at most half of it, and the 3D panel follows the map's size.
+    h = _patch(h,
+        "  const avail = row.clientWidth - 30;\n"
+        "  mapW = mapH = Math.max(MAP_MIN_W, Math.min(mapWPref, avail - PROF_MIN_W));\n",
+        "  const avail = row.clientWidth - 42;\n"
+        "  mapW = mapH = Math.max(MAP_MIN_W,\n"
+        "                         Math.min(mapWPref, (avail - PROF_MIN_W) / 2));\n"
+        "  document.getElementById('view3dContainer').style.flexBasis = mapW + 'px';\n"
+        "  document.getElementById('view3dFrame').style.height = mapH + 'px';\n",
+        "3D map panel sizing")
+    # The handle now sits right of both square panels, so a drag of d grows
+    # each by d / 2 and the handle stays under the pointer.
+    h = _patch(h,
+        "        mapWPref = drag.w0 + e.clientX - drag.x0;   // applyPanelSizes clamps\n",
+        "        mapWPref = drag.w0 + (e.clientX - drag.x0) / 2;   // applyPanelSizes clamps\n",
+        "splitter drag shared by the map and 3D panels")
+    h = _patch(h,
+        'title="Drag to resize the top-down map"',
+        'title="Drag to resize the top-down and 3D maps"',
+        "splitter title")
 
     # Hide configure gear button and panel (nothing to reconfigure in LCM mode)
     h = _patch(h,
